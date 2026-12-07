@@ -28,7 +28,7 @@ export function createSetCodeOptionsTool(options: CodeImageOptions) {
   return {
     name: 'set_code_options',
     description:
-      'Set one or more visual options for the current code: language, canvas size, background gradient, title, or watermark. Use only for options the user explicitly requests. It may run in parallel with set_code; both must succeed before capture_code.',
+      'Change only the visual settings the user requests: language, size, gradient, title, or watermark. Keep the existing source code. A styling-only request is complete after this tool succeeds; no code replacement or image download is needed.',
     inputSchema: z.toJSONSchema(inputSchema),
     async execute(input: Record<string, unknown>) {
       const { gradient, language, size, title, watermark } = inputSchema.parse(input)

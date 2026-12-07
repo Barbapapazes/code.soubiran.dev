@@ -19,6 +19,7 @@ for (const tool of editor.tools) {
     <AssistantPanel
       v-model:open="isAssistantOpen"
       :tools="editor.tools"
+      :code="editor.code.value"
       class="shrink-0 w-(--sidebar-width) transition-[width] duration-200 ease-linear motion-reduce:transition-none data-[state=collapsed]:w-0"
     />
   </UApp>

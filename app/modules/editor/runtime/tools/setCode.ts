@@ -16,7 +16,7 @@ export function createSetCodeTool(code: Ref<string>) {
   return {
     name: 'set_code',
     description:
-      'Set the complete source code shown in the code image editor. Use this whenever the user supplies code they want displayed, changed, rendered, or captured. It may run in parallel with set_code_options; both must succeed before capture_code.',
+      'Replace the source code in the editor. Use only when the user supplies new code or explicitly requests a source-code change. Never replace existing code for styling or download requests. Do not invent placeholder code.',
     inputSchema: z.toJSONSchema(inputSchema),
     async execute(input: Record<string, unknown>) {
       code.value = inputSchema.parse(input).code

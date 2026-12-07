@@ -12,6 +12,7 @@ import {
 } from 'ai'
 import { useLLM } from '../composables/useLLM'
 import { createAssistantTools } from '../utils/createAssistantTools'
+import { withEditorContext } from '../utils/withEditorContext'
 import AssistantMarkdown from './AssistantMarkdown'
 
 const assistantPanel = tv({
@@ -29,6 +30,7 @@ const assistantPanel = tv({
 
 interface AssistantPanelProps {
   tools: readonly WebMCP.ModelContextTool[]
+  code: string
   open: boolean
   class?: any
   ui?: Partial<Omit<typeof assistantPanel.slots, 'root'>>
@@ -58,11 +60,33 @@ onMounted(() => {
   const tools = createAssistantTools(props.tools)
 
   const agent = new ToolLoopAgent({
-    instructions: `You are the local assistant for code.soubiran.dev, a tool that turns raw source code into clean, beautifully styled images for sharing on social media, blogs, or presentations. Help users edit or capture the code.`,
+    instructions: `You control the existing code editor on code.soubiran.dev. Carry out only the user's requested changes. The current code is already available for styling and capture; do not ask the user to paste it again or replace it with a placeholder.
+
+Choose only the tools needed:
+- Source-code changes: set_code.
+- Visual changes: set_code_options with only requested fields and exact schema values. Omit unchanged fields.
+- An explicit image capture, download, export, or save request: capture_code with {} after requested edits succeed.
+
+Examples of complete workflows:
+User: "Set the background to blue."
+Call set_code_options with {"gradient":"blue"}. Then confirm and stop. No other tools.
+User: "Add the title Hello, browser and use blue."
+Call set_code_options with {"title":"Hello, browser","gradient":"blue"}. Then confirm and stop.
+User: "Make it orange and download it."
+Call set_code_options with {"gradient":"orange"}, then capture_code with {}. Then confirm and stop.
+
+Call tools one at a time without narration. Complete every action in the latest user request before replying; a successful styling tool call does not complete a requested download. Finish with one short sentence confirming only successful actions. Do not explain tool names or offer follow-up tasks.`,
     model: getModel(),
-    temperature: 0.4,
+    temperature: 0,
     tools,
     stopWhen: isStepCount(6),
+    prepareCall: ({ prompt, messages, ...settings }) => ({
+      ...settings,
+      messages: withEditorContext(
+        messages ?? (typeof prompt === 'string' ? [{ role: 'user', content: prompt }] : (prompt ?? [])),
+        props.code,
+      ),
+    }),
   })
   transport.value = new DirectChatTransport({ agent })
 })
@@ -140,7 +164,16 @@ const ui = computed(() => assistantPanel())
         <p>Responses stay on this device and disappear when this page reloads.</p>
       </div>
 
-      <div v-else :class="ui.messageList({ class: props.ui?.messageList })">
+      <UChatMessages
+        v-else
+        :messages="messages"
+        :status="status"
+        should-auto-scroll
+        auto-scroll-icon="i-ph-arrow-down"
+        :auto-scroll="{ label: 'Scroll to latest messages', ui: { label: 'sr-only' } }"
+        :class="ui.messageList({ class: props.ui?.messageList })"
+        :ui="{ viewport: 'sticky top-auto bottom-4 h-0' }"
+      >
         <article
           v-for="message in messages"
           :key="message.id"
@@ -191,13 +224,10 @@ const ui = computed(() => assistantPanel())
           {{ error.message }}
         </p>
 
-        <UChatShimmer
-          v-if="status === 'submitted'"
-          text="Loading..."
-          :spread="5"
-          :class="ui.loading({ class: props.ui?.loading })"
-        />
-      </div>
+        <template #indicator>
+          <UChatShimmer text="Loading..." :spread="5" :class="ui.loading({ class: props.ui?.loading })" />
+        </template>
+      </UChatMessages>
     </template>
 
     <template #footer>
